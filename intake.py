@@ -16,7 +16,7 @@ FOREIGN = (
 )
 DELIVERY_DATE = re.compile(
     r"(\b(?:delivered|arrived|shipped|received)\b(?:\s+(?:damaged|broken|late|early))?"
-    r"(?:\s+on)?\s+)\d{1,2}/\d{1,2}(?:/\d{2,4})?\b(?!\s+of\b)",
+    r"\s+)(?:on\s+\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{1,2}/\d{1,2}/\d{2,4})\b(?!\s+of\b)",
     re.I,
 )
 INTENTS = ("return", "partial", "policy", "status", "other")

@@ -50,6 +50,7 @@ flowchart LR
 ```
 
 - **Language is advisory.** The model returns two enums, not tool calls. Python extracts order IDs and explicit USD amounts, evaluates days 0–30 inclusive and generates explanations. Invalid output, timeouts and rate limits fall back to rules. Natural language can still be misunderstood; inspect the proposed amount before approving.
+- **Clarification is intentional.** Use a short, unconditional request like `Refund $20 for A101`. The rules may ask again for a message with `if` or an adjustment word like `less`, even when it describes something unrelated. Bare fractions such as `received 1/2` are ambiguous; use `received on 1/2` for a date. A clarification creates no case.
 - **Decisions are final.** A unique `(workspace, order_id)` prevents competing cases. Partial refunds use integer cents, capped at paid minus prior refunds. This sandbox permits only one case even after a rejection or partial refund.
 - **Two commits model a lost acknowledgment.** SQLite WAL plus `BEGIN IMMEDIATE` serializes writes. The simulator stores a receipt keyed by case ID before acknowledging it. A108 deliberately skips acknowledgment; a retry finds the receipt and records `reconciled`. A107 declines without a receipt. This is not a guarantee about an external processor.
 
