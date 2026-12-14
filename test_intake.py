@@ -101,6 +101,7 @@ class IntakeTests(unittest.TestCase):
             ("Refund ⅔ for A101", "clarify_amount"),
             ("Refund $10.123 for A101", "clarify_amount"),
             ("Refund $10 or $20 for A101", "clarify_amount"),
+            ("Refund $20 for A101 minus shipping", "clarify_amount"),
             ("Refund $10-20 on A101", "clarify_amount"),
             ("Refund 12 for A101", "clarify_amount"),
             ("Refund $12 or 18 on A101", "clarify_amount"),

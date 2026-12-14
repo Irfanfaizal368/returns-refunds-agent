@@ -211,9 +211,9 @@ def analyze(message, key=None, usage=None):
                 if (
                     not match
                     or message.count("$") != 1
-                    or re.match(
-                        r"\s*(?:USD\s+)?(?:plus|minus|Canadian|Australian)\b",
-                        message[match.end() :],
+                    or re.search(
+                        r"\b(?:plus|minus|less|excluding|Canadian|Australian)\b",
+                        re.split(r"[.!?;\n]", message[match.end() :], maxsplit=1)[0],
                         re.I,
                     )
                     or re.search(
