@@ -161,7 +161,8 @@ def analyze(message, key=None, usage=None):
         next(iter(ids)) if len(ids) == 1 else None, intent, reason, source, intent
     )
     if re.search(
-        r"\b(cancel|do not|don['’]t|never mind|ignore|no refund|not to refund|not asking|no longer want a refund|replacement|exchange)\b",
+        r"\b(?:cancel|never mind|ignore|no refund|not to refund|not asking|no longer want a refund|replacement|exchange"
+        r"|(?:do not|don['’]t)(?!\s+(?:like|fit|work|match|love)\b))\b",
         message,
         re.I,
     ):
