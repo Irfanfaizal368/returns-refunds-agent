@@ -9,7 +9,7 @@ from collections import deque
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, Path as PathParam
+from fastapi import Depends, FastAPI, Header, HTTPException, Path as PathParam, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -64,10 +64,6 @@ def create_app():
             length = request.headers.get("content-length", "")
             if not length.isdigit() or len(length) > 5 or int(length) > 4096:
                 return JSONResponse({"detail": "Send at most 4 KB."}, status_code=413)
-            if not writes.allow():
-                return JSONResponse(
-                    {"detail": "Busy. Retry in a minute."}, status_code=429
-                )
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -98,7 +94,11 @@ def create_app():
             {"detail": str(exc)}, status_code=404 if isinstance(exc, Missing) else 409
         )
 
-    def workspace(x_workspace: Annotated[str, Header(pattern="^[0-9a-f]{64}$")]):
+    def workspace(
+        request: Request, x_workspace: Annotated[str, Header(pattern="^[0-9a-f]{64}$")]
+    ):
+        if request.method == "POST" and not writes.allow():
+            raise HTTPException(429, "Busy. Retry in a minute.")
         return hashlib.sha256(x_workspace.encode()).hexdigest()
 
     Space = Annotated[str, Depends(workspace)]

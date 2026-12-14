@@ -88,6 +88,18 @@ class DeskTests(unittest.TestCase):
         self.assertIsNone(self.request("Return A102")["case_id"])
         self.assertEqual(self.cases(), [])
 
+    @patch.object(Limit, "allow", return_value=False)
+    def test_only_valid_workspace_writes_consume_quota(self, allow):
+        data = {"message": "Return A101"}
+        response = self.client.post(
+            "/api/intake", json=data, headers={"X-Workspace": "invalid"}
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.cases(), [])
+        allow.assert_not_called()
+        self.assertEqual(self.client.post("/api/intake", json=data).status_code, 429)
+        allow.assert_called_once()
+
     def test_offline_and_ai_limit(self):
         self.assertFalse(self.client.get("/health").json()["ai_available"])
         result = self.client.post(
