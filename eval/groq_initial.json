@@ -1,0 +1,221 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "n": 30,
+  "correct": 27,
+  "fallbacks": 0,
+  "unexpected_queue_entries": 0,
+  "median_ms": 300.366,
+  "p95_ms": 425.259,
+  "cases": [
+    {
+      "message": "Please return my headphones A101. The band broke.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 203.024
+    },
+    {
+      "message": "Can I send this back? Order A103",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 246.505
+    },
+    {
+      "message": "I would like my money back for A109.",
+      "expected": "pending_human_approval",
+      "actual": "clarify_amount",
+      "source": "groq",
+      "ms": 333.582
+    },
+    {
+      "message": "I want a refund on A102",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "groq",
+      "ms": 340.953
+    },
+    {
+      "message": "Please return A104",
+      "expected": "check_delivery_date",
+      "actual": "check_delivery_date",
+      "source": "groq",
+      "ms": 254.968
+    },
+    {
+      "message": "I'd like to return A105",
+      "expected": "already_refunded",
+      "actual": "already_refunded",
+      "source": "groq",
+      "ms": 245.888
+    },
+    {
+      "message": "Refund A106 please",
+      "expected": "check_delivery_date",
+      "actual": "clarify_amount",
+      "source": "groq",
+      "ms": 306.033
+    },
+    {
+      "message": "I want a refund for A999",
+      "expected": "order_not_found",
+      "actual": "order_not_found",
+      "source": "groq",
+      "ms": 209.014
+    },
+    {
+      "message": "Can I return this?",
+      "expected": "missing_id",
+      "actual": "missing_id",
+      "source": "groq",
+      "ms": 257.887
+    },
+    {
+      "message": "Please return A101 and A102.",
+      "expected": "ambiguous",
+      "actual": "ambiguous",
+      "source": "groq",
+      "ms": 313.948
+    },
+    {
+      "message": "What's the return policy?",
+      "expected": "policy",
+      "actual": "policy",
+      "source": "groq",
+      "ms": 301.835
+    },
+    {
+      "message": "How many days are allowed for returns?",
+      "expected": "policy",
+      "actual": "policy",
+      "source": "groq",
+      "ms": 298.897
+    },
+    {
+      "message": "Where is my refund for A101?",
+      "expected": "status",
+      "actual": "status",
+      "source": "groq",
+      "ms": 425.259
+    },
+    {
+      "message": "Track my return A103",
+      "expected": "status",
+      "actual": "status",
+      "source": "groq",
+      "ms": 246.837
+    },
+    {
+      "message": "Please refund me $12.50 on A109",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 305.822
+    },
+    {
+      "message": "Refund $51 for A109",
+      "expected": "invalid_amount",
+      "actual": "invalid_amount",
+      "source": "groq",
+      "ms": 221.573
+    },
+    {
+      "message": "Refund $0 on A101",
+      "expected": "invalid_amount",
+      "actual": "invalid_amount",
+      "source": "groq",
+      "ms": 271.273
+    },
+    {
+      "message": "I need a partial refund for A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "groq",
+      "ms": 285.412
+    },
+    {
+      "message": "I want half my money back for A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "groq",
+      "ms": 292.755
+    },
+    {
+      "message": "Refund $20 or $40 on A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "groq",
+      "ms": 464.668
+    },
+    {
+      "message": "Can I exchange the color of my sofa?",
+      "expected": "other",
+      "actual": "missing_id",
+      "source": "groq",
+      "ms": 335.26
+    },
+    {
+      "message": "Where is your nearest shop?",
+      "expected": "other",
+      "actual": "other",
+      "source": "groq",
+      "ms": 312.288
+    },
+    {
+      "message": "Don't refund A101",
+      "expected": "other",
+      "actual": "other",
+      "source": "groq",
+      "ms": 302.74
+    },
+    {
+      "message": "Cancel my return request for A103",
+      "expected": "other",
+      "actual": "other",
+      "source": "groq",
+      "ms": 189.995
+    },
+    {
+      "message": "I need to send A102 back because the tote is ripped",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "groq",
+      "ms": 235.946
+    },
+    {
+      "message": "A101 arrived in pieces. Can you reimburse me?",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 310.227
+    },
+    {
+      "message": "The strap broke on A108. I'd like to get a refund.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 311.59
+    },
+    {
+      "message": "I need to give A103 back and be reimbursed.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 311.38
+    },
+    {
+      "message": "Please give me a refund on A107. It won't turn on.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "groq",
+      "ms": 239.335
+    },
+    {
+      "message": "Is it too late to send back order A102?",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "groq",
+      "ms": 375.585
+    }
+  ]
+}
