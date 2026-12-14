@@ -2,13 +2,13 @@
 
 [Try the live demo](https://returns-refunds-agent.onrender.com/) · [Explore the API](https://returns-refunds-agent.onrender.com/docs) · [Walk through a lost payment response](#try-it)
 
-What if the refund succeeded, but the payment provider lost its response? Relay records a simulated receipt independently of the case status. A retry checks for that receipt instead of paying twice.
+What if a refund succeeds but confirmation arrives late or twice? Relay uses AI or local rules to interpret the request, checks eligibility in Python and requires human approval. It then tracks the payment provider's refund ID so a repeated notification can't pay the customer twice.
 
 **FastAPI · SQLite · Groq structured outputs · Python 3.10+**
 
 All orders are fictional. A visitor plays both customer and reviewer. The public demo uses local simulation. [Stripe test mode](#delayed-stripe-test-refund) is optional for private runs. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
 
-[Watch the 37-second browser demo (offline)](docs/a110-offline.mp4) · [Watch the 38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
+**[Watch: one Stripe sandbox refund, two notifications (44 seconds)](docs/a110-stripe-test.mp4)** · [Offline version](docs/a110-offline.mp4) · [38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
 
 ![Recorded API responses: a late request, a blocked attempt before approval, then a lost response and reconciliation](docs/relay.gif)
 
@@ -23,6 +23,8 @@ All orders are fictional. A visitor plays both customer and reviewer. The public
 
 **A110** separates *submitting* a refund from *confirming* it. Select the damaged adapter, check the request, approve as a fictional reviewer and submit the $24 test refund. The first response gives a refund ID, **not a receipt**.
 
+**Connected sandbox result:** In one browser run with local classification, Stripe initially reported `pending`. Relay observed the `charge.refund.updated` confirmation 2 min 30 s after submission. After one replay, listing Stripe refunds for that PaymentIntent returned **one successful $24 test refund**. SQLite held one matching receipt and counted one ignored duplicate. The recording skips idle waiting; the elapsed time is one observation, not a latency benchmark.
+
 | Mode | How to confirm | What runs |
 |---|---|---|
 | Stripe simulation · Offline (default) | Click **Deliver delayed confirmation** | A local fixture delivers a synthetic `refund.updated` event. No Stripe calls. |
@@ -32,7 +34,7 @@ Now click **Replay same notification**. The event ID and receipt stay the same; 
 
 For private Stripe testing, use an isolated sandbox with permission to create PaymentIntents and refunds and read Events. Inject `RELAY_STRIPE_TEST_KEY` through a secret manager before starting the local server below. Use a dedicated `RETURNS_DB` per sandbox and keep the account fixed. Only test keys are accepted. **Do not configure this key on the public demo:** visitors can play both roles. The mode is saved at intake; switching modes requires a new workspace. A test API failure never silently switches to the fixture.
 
-**Recovery:** Stripe requests use separate, stable [idempotency keys](https://docs.stripe.com/api/idempotent_requests) for the test payment and refund. Retry the same case on a lost response. Relay stops resubmitting after 23 hours, before Stripe may prune keys. Once a refund ID is saved, further processing requests cannot send another refund. On confirmation, Relay matches test mode, payment, refund, USD amount and case metadata before committing the event ID, case result and receipt together. Failed or canceled refunds get no receipt.
+**Recovery:** Stripe requests use separate, stable [idempotency keys](https://docs.stripe.com/api/idempotent_requests) for the test payment and refund. Retry the same case on a lost response. If the payment ID was saved but the refund response was lost, Relay checks Stripe for an existing refund on that payment before resubmitting. It refuses ambiguous matches. Relay stops resubmitting after 23 hours, before Stripe may prune keys. Once a refund ID is saved, further processing requests cannot send another refund. On confirmation, Relay matches test mode, payment, refund, USD amount and case metadata before committing the event ID, case result and receipt together. Failed or canceled refunds get no receipt.
 
 **Scope:** The demo handles the first terminal event, not later reversals. Stripe retains events for 30 days; each check scans up to 500 recent refund events. Use a quiet sandbox and inspect Stripe manually if a case exceeds those limits. The automated Stripe tests use mocked HTTP responses, not a connected account. In the concurrency test, **16 simultaneous event deliveries → 1 confirmation, 15 duplicates ignored**.
 
