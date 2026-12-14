@@ -8,7 +8,14 @@ from contextlib import closing, contextmanager
 from catalog import assess, lookup
 from human_review import record_review
 from refund_simulator import simulate_refund
-from stripe_test import TERMINAL, StripeFixture, event_refund, require, validate_refund
+from stripe_test import (
+    REFUND_EVENTS,
+    TERMINAL,
+    StripeFixture,
+    event_refund,
+    require,
+    validate_refund,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -274,8 +281,7 @@ class Ledger:
         validate_refund(refund, row, attempt["payment_id"])
         require(
             event.get("livemode") is False
-            and event.get("type")
-            in ("refund.updated", "refund.created", "refund.failed")
+            and event.get("type") in REFUND_EVENTS
             and str(event.get("id")).startswith("evt_")
             and attempt["event_id"] in (None, event["id"])
             and refund.get("id") == attempt["refund_id"]

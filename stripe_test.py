@@ -80,11 +80,28 @@ class StripeTest:
         validate_refund(refund, case, payment)
         return refund["id"]
 
+    def matching_event(self, event, attempt):
+        refund = event_refund(event)
+        if event.get("type") == "charge.refunded":
+            # Older sandboxes emit a charge snapshot, not a final refund status.
+            if refund.get("payment_intent") != attempt["payment_id"]:
+                return None
+            refund = self.call("refunds/" + attempt["refund_id"])
+            event = {**event, "data": {"object": refund}}
+        if (
+            refund.get("id") == attempt["refund_id"]
+            and refund.get("status") in TERMINAL
+        ):
+            return event
+        return None
+
     def notification(self, attempt, amount):
         if attempt["event_id"]:
-            return self.call("events/" + attempt["event_id"])
+            return self.matching_event(
+                self.call("events/" + attempt["event_id"]), attempt
+            )
         params = {
-            "types[]": ["refund.updated", "refund.failed", "refund.created"],
+            "types[]": REFUND_EVENTS,
             "limit": 100,
             "created[gte]": attempt["started"] - 300,
         }
@@ -93,12 +110,9 @@ class StripeTest:
             events = page.get("data")
             require(isinstance(events, list))
             for event in events:
-                refund = event_refund(event)
-                if (
-                    refund.get("id") == attempt["refund_id"]
-                    and refund.get("status") in TERMINAL
-                ):
-                    return event
+                match = self.matching_event(event, attempt)
+                if match:
+                    return match
             if page.get("has_more") is False:
                 return None
             require(events and events[-1].get("id"))
@@ -106,6 +120,13 @@ class StripeTest:
         raise ProviderError("Event lookup limit reached")
 
 
+REFUND_EVENTS = (
+    "refund.updated",
+    "refund.failed",
+    "refund.created",
+    "charge.refund.updated",
+    "charge.refunded",
+)
 TERMINAL = ("succeeded", "failed", "canceled")
 
 

@@ -126,6 +126,37 @@ class StripeFlowTests(unittest.TestCase):
                 [("re_case", 750)],
             )
 
+    def test_legacy_charge_notification_checks_actual_refund_before_confirming(self):
+        self.approve()
+        self.store.process("desk", self.case)
+        charge = {
+            "type": "charge.refunded",
+            "id": "evt_legacy",
+            "livemode": False,
+            "data": {"object": {"object": "charge", "payment_intent": "pi_case"}},
+        }
+        page = {"data": [charge], "has_more": False}
+        refund = self.stripe(
+            httpx.Request("GET", "https://api.stripe.com/v1/events/evt_case")
+        ).json()["data"]["object"]
+
+        def legacy(path, **kwargs):
+            return {
+                "events": page,
+                "events/evt_legacy": charge,
+                "refunds/re_case": refund,
+            }[path]
+
+        with patch.object(self.provider, "call", side_effect=legacy):
+            self.assertEqual(
+                self.store.notification("desk", self.case), "awaiting_confirmation"
+            )
+            refund["status"] = "succeeded"
+            self.assertEqual(self.store.notification("desk", self.case), "refunded")
+            self.assertEqual(
+                self.store.notification("desk", self.case), "duplicate_ignored"
+            )
+
     def test_lost_responses_reuse_distinct_keys_across_restarts(self):
         self.approve()
         for path in ["/v1/payment_intents", "/v1/refunds"]:
