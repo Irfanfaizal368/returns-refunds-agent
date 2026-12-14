@@ -22,7 +22,10 @@ class StripeTest:
         self.transport = transport
 
     def call(self, path, *, data=None, token=None, params=None):
-        headers = {"Authorization": f"Bearer {self.key}"}
+        headers = {
+            "Authorization": f"Bearer {self.key}",
+            "Stripe-Version": "2026-11-18.endive",
+        }
         if token:
             headers["Idempotency-Key"] = token
         try:
@@ -51,7 +54,8 @@ class StripeTest:
             data={
                 "amount": case["paid"],
                 "currency": "usd",
-                "payment_method_types[]": "card",
+                "automatic_payment_methods[enabled]": "true",
+                "automatic_payment_methods[allow_redirects]": "never",
                 "payment_method": "pm_card_pendingRefund",
                 "confirm": "true",
                 "metadata[relay_case]": case["id"],

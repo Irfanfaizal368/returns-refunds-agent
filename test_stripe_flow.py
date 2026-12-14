@@ -54,6 +54,12 @@ class StripeFlowTests(unittest.TestCase):
             "data": {"object": refund},
         }
         if path == "/v1/payment_intents":
+            self.assertEqual(request.headers["Stripe-Version"], "2026-11-18.endive")
+            self.assertNotIn("payment_method_types[]", form)
+            self.assertEqual(form["automatic_payment_methods[enabled]"], ["true"])
+            self.assertEqual(
+                form["automatic_payment_methods[allow_redirects]"], ["never"]
+            )
             self.assertEqual(form["payment_method"], ["pm_card_pendingRefund"])
             self.assertEqual(form["amount"], ["2400"])
             self.assertEqual(form["confirm"], ["true"])
