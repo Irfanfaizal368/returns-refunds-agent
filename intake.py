@@ -98,11 +98,18 @@ def offline(message):
             break
     intent = "other"
     if re.search(
-        r"\b(status|track|where.*(?:refund|return)|when.*refund|refund.*(?:processed|pending|received))\b",
+        r"\b(?:status|track|(?:where|when).*(?:refund|return)"
+        r"|(?:refund|return)(?:\s+for\s+#?[a-z]\d+)?"
+        r"(?:\s+(?:is|was|has|been|still|being|already))*\s+(?:processed|pending|received|approved|issued)"
+        r"|(?:have|has|did)\s+you\s+receive[d]?\s+my\s+return)\b",
         text,
     ):
         intent = "status"
-    elif re.search(r"policy|window|how (long|many days)", text):
+    elif re.search(
+        r"\bhow (?:long|many days)\b|^(?:what|when|how|is|does|tell me|explain|can you explain)\b.*\b(?:policy|window)\b"
+        r"|^(?:your |the )?(?:returns? |refund )?(?:policy|window)\b",
+        text,
+    ):
         intent = "policy"
     elif re.search(
         r"(partial|some money|part of|half).*(refund|money back|return)|refund.*(partial|part of|half)",

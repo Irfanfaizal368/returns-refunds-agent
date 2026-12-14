@@ -7,6 +7,26 @@ from intake import analyze
 
 
 class IntakeTests(unittest.TestCase):
+    @patch("intake.classify", return_value=("return", "damaged"))
+    def test_tracking_and_policy_questions_not_customer_reasons(self, classify):
+        for key in (None, "test"):
+            for text, status in [
+                ("Has my return for A101 been processed?", "status"),
+                ("Is my refund for A101 pending?", "status"),
+                ("Have you received my return A101?", "status"),
+                ("What's your return window?", "policy"),
+                (
+                    "Please refund A101 for the damaged headphones I received",
+                    "pending_human_approval",
+                ),
+                (
+                    "Please refund A101 within the return window",
+                    "pending_human_approval",
+                ),
+            ]:
+                with self.subTest(text=text, key=key):
+                    self.assertEqual(analyze(text, key).status, status)
+
     def test_authoritative_order_not_customer_claim(self):
         result = analyze("Refund #a102, it arrived 2 days ago.")
         self.assertEqual(result.status, "outside_return_window")
