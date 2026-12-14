@@ -57,6 +57,22 @@ class IntakeTests(unittest.TestCase):
         self.assertIsNone(analyze("Refund A109 which cost $12.50").amount)
         self.assertEqual(analyze("Refund $60 on A109").status, "invalid_amount")
 
+    def test_delivery_details_are_not_amounts_or_currency(self):
+        for text in (
+            "Refund A101. It arrived damaged on 5/12.",
+            "Refund A101. It was shipped to Singapore.",
+        ):
+            self.assertEqual(analyze(text).amount, 12900)
+        self.assertEqual(
+            analyze("Refund $20 on A101. Delivered 5/12/2026.").amount, 2000
+        )
+        for text in (
+            "Refund 5/12 of the price of A101",
+            "Refund A109 for $12.50 plus tax",
+            "Refund A109 for $12.50 in NZ dollars",
+        ):
+            self.assertEqual(analyze(text).status, "clarify_amount")
+
     def test_ambiguous_or_missing_data(self):
         for message, expected in [
             ("Return A101 and A103", "ambiguous"),
