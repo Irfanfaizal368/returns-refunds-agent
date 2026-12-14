@@ -38,6 +38,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 RULES = {
+    "conditional": "I can't apply conditions to a return. Please confirm what you want refunded. No case was opened.",
     "missing_id": "Please check the order number in your confirmation email.",
     "ambiguous": "Please send one order number per request.",
     "policy": "Returns are open from delivery through day 30, inclusive. A reviewer must approve the refund.",
@@ -180,7 +181,9 @@ def analyze(message, key=None, usage=None):
     ):
         result.status = "other"
     elif intent in ("return", "partial"):
-        if len(ids) != 1:
+        if re.search(r"\b(?:if|unless|provided that|on condition)\b", message, re.I):
+            result.status = "conditional"
+        elif len(ids) != 1:
             result.status = "ambiguous" if ids else "missing_id"
         else:
             amount = None

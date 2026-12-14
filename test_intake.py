@@ -88,6 +88,8 @@ class IntakeTests(unittest.TestCase):
     def test_ambiguous_or_missing_data(self):
         for message, expected in [
             ("Return A101 and A103", "ambiguous"),
+            ("Refund A109 only if not refunded yet", "conditional"),
+            ("Refund A109 unless you already sent a refund", "conditional"),
             ("Return this shirt", "missing_id"),
             ("Return A999", "order_not_found"),
             ("Refund A104", "check_delivery_date"),
