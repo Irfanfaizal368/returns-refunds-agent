@@ -208,8 +208,13 @@ def analyze(message, key=None, usage=None):
                 if (
                     not match
                     or message.count("$") != 1
+                    or re.match(
+                        r"\s*(?:USD\s+)?(?:plus|minus|Canadian|Australian)\b",
+                        message[match.end() :],
+                        re.I,
+                    )
                     or re.search(
-                        r"[+%€£₹¥]|\b(?:cents?|percent|half|quarter|plus|minus)\b|\b\d",
+                        r"[+%€£₹¥]|\b(?:cents?|percent|half|quarter)\b|\b\d",
                         message[: match.start()] + " " + message[match.end() :],
                         re.I,
                     )
