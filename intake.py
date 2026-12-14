@@ -172,6 +172,14 @@ def analyze(message, key=None, usage=None):
             result.status = "ambiguous" if ids else "missing_id"
         else:
             amount = None
+            if re.search(
+                r"\b(?:third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|quarter|fraction|portion)s?\b"
+                r"|\b\d+\s*/\s*\d+\b|[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]",
+                message,
+                re.I,
+            ):
+                result.status = "clarify_amount"
+                return result
             if intent == "partial" or re.search(
                 r"partial|half|quarter|some money|part of|[$€£%₹¥]|\b(usd|eur|gbp|aed|dollars?|cents?|percent)\b|\brefund(?: me| of| for)?\s*[-+]?\d",
                 message,
