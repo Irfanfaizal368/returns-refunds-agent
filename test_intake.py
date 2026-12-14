@@ -83,6 +83,7 @@ class IntakeTests(unittest.TestCase):
             ("Partial refund for A101", "clarify_amount"),
             ("Refund a third of what I paid for A101", "clarify_amount"),
             ("Return A101 and give 2/3 back", "clarify_amount"),
+            ("Please refund A101 based on 1/2 the original price.", "clarify_amount"),
             ("Refund ⅔ for A101", "clarify_amount"),
             ("Refund $10.123 for A101", "clarify_amount"),
             ("Refund $10 or $20 for A101", "clarify_amount"),

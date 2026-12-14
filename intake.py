@@ -15,7 +15,8 @@ FOREIGN = (
     r"|\b(?:canadian|australian|singapore|hong kong|new zealand|nz|hk|au|ca)\s+dollars?\b"
 )
 DELIVERY_DATE = re.compile(
-    r"\b(?:on|since|dated|delivered|arrived|shipped|received)\s+\d{1,2}/\d{1,2}(?:/\d{2,4})?\b(?!\s+of\b)",
+    r"(\b(?:delivered|arrived|shipped|received)\b(?:\s+(?:damaged|broken|late|early))?"
+    r"(?:\s+on)?\s+)\d{1,2}/\d{1,2}(?:/\d{2,4})?(?=\s*(?:[.,;!?]|$))",
     re.I,
 )
 INTENTS = ("return", "partial", "policy", "status", "other")
@@ -183,7 +184,7 @@ def analyze(message, key=None, usage=None):
             result.status = "ambiguous" if ids else "missing_id"
         else:
             amount = None
-            message = DELIVERY_DATE.sub(" ", message)
+            message = DELIVERY_DATE.sub(r"\1", message)
             if re.search(
                 r"\b(?:third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|quarter|fraction|portion)s?\b"
                 r"|\b\d+\s*/\s*\d+\b|[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]",
