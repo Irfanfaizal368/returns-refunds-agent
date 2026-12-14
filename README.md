@@ -1,10 +1,12 @@
 # Relay · Returns & refunds agent
 
+[Try the live demo](https://returns-refunds-agent.onrender.com/) · [Explore the API](https://returns-refunds-agent.onrender.com/docs) · [Walk through a lost payment response](#try-it)
+
 What if the refund succeeded, but the payment provider lost its response? Relay records a simulated receipt independently of the case status. A retry checks for that receipt instead of paying twice.
 
 **FastAPI · SQLite · Groq structured outputs · Python 3.10+**
 
-All orders are fictional. A visitor plays both customer and reviewer. No payment network is connected.
+All orders are fictional. A visitor plays both customer and reviewer. No payment network is connected. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
 
 [Watch the 38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
 
