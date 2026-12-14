@@ -68,6 +68,17 @@
               </button>
             </form>
             <div id="answer" aria-live="polite" hidden></div>
+            <aside id="delivery" aria-live="polite" hidden>
+              <h3 id="deliveryTitle"></h3>
+              <p id="deliveryHint"></p>
+              <div class="stats">
+                <div><strong id="refunds"></strong>Refund IDs</div>
+                <div><strong id="receipts"></strong>Receipts</div>
+                <div><strong id="duplicates"></strong>Duplicates ignored</div>
+              </div>
+              <button id="notify" class="wide" type="button" hidden></button>
+              <small id="notice"></small>
+            </aside>
           </div>
         </section>
         <section>
@@ -99,7 +110,7 @@
             <h3>No cases yet</h3>
             <p>
               Eligible requests appear here for your decision. Start with the
-              damaged headphones.
+              damaged adapter to try a delayed confirmation.
             </p>
           </div>
           <div class="body" id="queue" hidden>

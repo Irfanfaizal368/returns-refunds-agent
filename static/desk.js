@@ -2,6 +2,10 @@
 const $ = (id) => document.getElementById(id);
 const scenarios = [
   [
+    "A110 · Delayed refund confirmation",
+    "My travel adapter arrived broken. Please refund order A110.",
+  ],
+  [
     "A101 · Damaged headphones",
     "My headphones arrived with a cracked headband. Can I return order A101 for a refund?",
   ],
@@ -27,6 +31,7 @@ const scenarios = [
 const statuses = {
   pending: "Awaiting review",
   approved: "Approved",
+  awaiting_confirmation: "Waiting for confirmation",
   rejected: "Rejected",
   refunded: "Refund simulated",
   declined: "Payment declined",
@@ -40,6 +45,11 @@ const labels = {
   refunded: "Refund simulated",
   declined: "Payment declined",
   reconciled: "Receipt reconciled",
+  stripe_started: "Test payment started",
+  stripe_pending: "Refund submitted · Waiting for confirmation",
+  stripe_refunded: "Refund confirmed · Receipt saved",
+  stripe_declined: "Refund failed or canceled",
+  stripe_duplicate: "Duplicate notification ignored",
 };
 const sources = {
   rules: "Local rules",
@@ -77,8 +87,34 @@ async function api(path, body) {
     throw new Error(data.detail || "Unable to complete request.");
   return data;
 }
+function showDelivery(c) {
+  $("delivery").hidden = !c?.mode;
+  if (!c?.mode) return;
+  const fixture = c.mode === "stripe_fixture";
+  $("deliveryTitle").textContent = fixture
+    ? "Stripe simulation · Offline"
+    : "Stripe · Test mode";
+  $("deliveryHint").textContent = c.event_id
+    ? "Replay the same event. Relay checks the stored result instead of submitting another refund."
+    : c.refund_id
+      ? "The refund has an ID, but no final result yet. Check the notification before recording a receipt."
+      : "One request, two notifications. After approval, submit the test refund to see how Relay handles a delay.";
+  $("refunds").textContent = Number(Boolean(c.refund_id));
+  $("receipts").textContent = Number(Boolean(c.ref));
+  $("duplicates").textContent = c.duplicates;
+  $("notify").hidden = !c.refund_id;
+  $("notify").textContent = c.event_id
+    ? "Replay same notification"
+    : fixture
+      ? "Deliver delayed confirmation"
+      : "Check Stripe for confirmation";
+  $("notice").textContent = c.duplicates
+    ? "Duplicate ignored. No new refund submitted."
+    : "";
+}
 function showCase() {
   const c = cases.find((item) => item.id === $("cases").value);
+  showDelivery(c?.status === "rejected" ? null : c);
   $("queue").hidden = !c;
   $("empty").hidden = Boolean(c);
   if (!c) return;
@@ -94,7 +130,9 @@ function showCase() {
     ["Classifier", sources[c.source]],
   ];
   if (c.reviewer) fields.push(["Reviewer", c.reviewer]);
-  if (c.ref) fields.push(["Receipt", c.ref]);
+  if (c.refund_id) fields.push(["Refund ID", c.refund_id]);
+  if (c.event_id) fields.push(["Event ID", c.event_id]);
+  if (c.ref && !c.mode) fields.push(["Receipt", c.ref]);
   for (const [name, value] of fields) {
     const pair = node("dl", "");
     pair.append(node("dt", name), node("dd", value));
@@ -104,10 +142,19 @@ function showCase() {
   const guidance = {
     pending: "Check the amount before deciding. Decisions are final.",
     approved: "Approved, but not processed yet.",
+    awaiting_confirmation:
+      "Waiting for a final notification. Do not submit again.",
     declined: "The simulator declined the payment. No receipt was created.",
     refunded: "Simulation complete. No real money moved.",
     rejected: "Case closed. No refund was issued.",
   };
+  if (c.mode) {
+    guidance.refunded = "Confirmed once. One receipt saved for this refund ID.";
+    guidance.declined =
+      "Test refund failed or was canceled. No receipt was created.";
+    if (c.started)
+      guidance.approved = "Submission not confirmed. Retry with the same case.";
+  }
   detail.append(
     node(
       "p",
@@ -118,9 +165,11 @@ function showCase() {
   );
   $("review").hidden = c.status !== "pending";
   $("process").hidden = c.status !== "approved";
-  $("process").textContent = timeout
-    ? "Reconcile receipt"
-    : `Simulate ${money(c.amount)} refund`;
+  $("process").textContent = c.mode
+    ? `${c.started ? "Retry" : "Submit"} ${money(c.amount)} test refund`
+    : timeout
+      ? "Reconcile receipt"
+      : `Simulate ${money(c.amount)} refund`;
   $("events").replaceChildren(
     ...c.events.map((event) => {
       const li = node("li", labels[event.kind]);
@@ -137,7 +186,7 @@ async function refresh(selected) {
     ...cases.map(
       (c) =>
         new Option(
-          `${c.order_id} · ${statuses[c.status]} · ${money(c.amount)}`,
+          `${c.order_id} · ${c.mode && c.status === "refunded" ? "Test refund confirmed" : statuses[c.status]} · ${money(c.amount)}`,
           c.id,
         ),
     ),
@@ -226,6 +275,15 @@ $("review").onsubmit = (event) => {
     });
 };
 $("process").onclick = () => mutate("process", {});
+$("notify").onclick = () => {
+  const id = $("cases").value;
+  run(async () => {
+    const result = await api(`/api/cases/${id}/notification`, {});
+    await refresh(id);
+    if (result.status === "awaiting_confirmation")
+      $("notice").textContent = "No final event yet. Check again shortly.";
+  });
+};
 $("reset").onclick = () => {
   if (
     !confirm(
@@ -244,6 +302,8 @@ $("reset").onclick = () => {
 };
 run(async () => {
   const health = await api("/health");
+  $("sample").options[0].textContent +=
+    health.a110 === "stripe_test" ? " (Stripe test)" : " (offline)";
   $("ai").disabled = !health.ai_available;
   if (!health.ai_available)
     $("privacy").textContent = "Using local rules. Groq is not configured.";

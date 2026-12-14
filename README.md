@@ -6,9 +6,9 @@ What if the refund succeeded, but the payment provider lost its response? Relay 
 
 **FastAPI · SQLite · Groq structured outputs · Python 3.10+**
 
-All orders are fictional. A visitor plays both customer and reviewer. No payment network is connected. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
+All orders are fictional. A visitor plays both customer and reviewer. The public demo uses local simulation. [Stripe test mode](#delayed-stripe-test-refund) is optional for private runs. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
 
-[Watch the 38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
+[Watch the 37-second browser demo (offline)](docs/a110-offline.mp4) · [Watch the 38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
 
 ![Recorded API responses: a late request, a blocked attempt before approval, then a lost response and reconciliation](docs/relay.gif)
 
@@ -18,6 +18,23 @@ All orders are fictional. A visitor plays both customer and reviewer. No payment
 2. Review the amount and delivery date. Enter a fictional alias and approve. Approval alone doesn't create a receipt.
 3. Click **Simulate $159.00 refund**, then **Reconcile receipt**. Check the activity history for one submission.
 4. Try **A102** (day 31), **A107** (decline), or **A109** ($65 paid, $15 previously refunded). Ask for `Refund $50.01 for A109` to see the balance check.
+
+### Delayed Stripe test refund
+
+**A110** separates *submitting* a refund from *confirming* it. Select the damaged adapter, check the request, approve as a fictional reviewer and submit the $24 test refund. The first response gives a refund ID, **not a receipt**.
+
+| Mode | How to confirm | What runs |
+|---|---|---|
+| Stripe simulation · Offline (default) | Click **Deliver delayed confirmation** | A local fixture delivers a synthetic `refund.updated` event. No Stripe calls. |
+| Stripe · Test mode (private only) | Click **Check Stripe for confirmation**; check again if pending | Relay creates a test PaymentIntent with [Stripe's asynchronous refund test method](https://docs.stripe.com/testing#refunds), requests the approved amount, then pulls a matching [Stripe Event](https://docs.stripe.com/api/events/list). |
+
+Now click **Replay same notification**. The event ID and receipt stay the same; only the duplicate counter increases. This is a pull-based demo, not a webhook endpoint. The server retrieves the original event by ID in test mode; the browser never supplies a payment ID, amount or event.
+
+For private Stripe testing, use an isolated sandbox with permission to create PaymentIntents and refunds and read Events. Inject `RELAY_STRIPE_TEST_KEY` through a secret manager before starting the local server below. Use a dedicated `RETURNS_DB` per sandbox and keep the account fixed. Only test keys are accepted. **Do not configure this key on the public demo:** visitors can play both roles. The mode is saved at intake; switching modes requires a new workspace. A test API failure never silently switches to the fixture.
+
+**Recovery:** Stripe requests use separate, stable [idempotency keys](https://docs.stripe.com/api/idempotent_requests) for the test payment and refund. Retry the same case on a lost response. Relay stops resubmitting after 23 hours, before Stripe may prune keys. Once a refund ID is saved, further processing requests cannot send another refund. On confirmation, Relay matches test mode, payment, refund, USD amount and case metadata before committing the event ID, case result and receipt together. Failed or canceled refunds get no receipt.
+
+**Scope:** The demo handles the first terminal event, not later reversals. Stripe retains events for 30 days; each check scans up to 500 recent refund events. Use a quiet sandbox and inspect Stripe manually if a case exceeds those limits. The automated Stripe tests use mocked HTTP responses, not a connected account. In the concurrency test, **16 simultaneous event deliveries → 1 confirmation, 15 duplicates ignored**.
 
 ## What was measured?
 
@@ -47,6 +64,9 @@ flowchart LR
   Review -->|Approve| Ready[Approved]
   Ready -->|Explicit process call| Pay[Recheck order and balance]
   Pay --> Sandbox[Local payment simulator]
+  Pay -->|A110| Stripe[Stripe test API or offline fixture]
+  Stripe --> Await[Await matching refund event]
+  Await -->|Success only| Receipt
   Sandbox --> Receipt[(One receipt per case)]
   Receipt -->|Acknowledge or reconcile| Done[Refund simulated]
 ```
@@ -88,7 +108,8 @@ curl -s "$desk/api/intake" -H "X-Workspace: $workspace" \
 | `POST /api/intake` | Message (3–500 characters), optional `use_ai`; returns status, explanation, amount in cents and case ID when applicable |
 | `GET /api/cases` | This workspace's cases, newest first, with reviewer, events and acknowledged receipt |
 | `POST /api/cases/{id}/review` | `{"decision":"approve","reviewer":"Sam"}` or `reject` |
-| `POST /api/cases/{id}/process` | Send `{}`. Returns `refunded`, `declined` or `timeout`; retry the same case on timeout |
+| `POST /api/cases/{id}/process` | Send `{}`. Returns `refunded`, `declined`, `timeout` or `awaiting_confirmation`; retry the same case on timeout |
+| `POST /api/cases/{id}/notification` | A110 only. Send `{}` to check for a final event or replay it. Returns `awaiting_confirmation`, `refunded`, `declined` or `duplicate_ignored`. An unverified provider result returns HTTP 502. |
 
 Business outcomes use HTTP 200. Missing case: 404. Invalid transition: 409. Missing or oversized POST length: 413. Invalid input: 422. Write limit: 429. Storage error: 503. Refresh case history before retrying.
 
