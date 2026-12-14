@@ -221,8 +221,6 @@ class Ledger:
                     )
                     self.event(db, case_id, "stripe_started")
                     attempt = self.attempt(db, case_id)
-                if time.time() - attempt["started"] >= 23 * 3600:
-                    raise Conflict("Retry window expired. Check Stripe manually.")
         if attempt:
             return self.submit_stripe(row, attempt)
         result = self._sandbox(workspace, case_id)
@@ -240,6 +238,12 @@ class Ledger:
     def submit_stripe(self, row, attempt):
         # No database lock across I/O. Concurrent starts use identical provider keys.
         case_id = row["id"]
+        if attempt["payment_id"]:
+            existing = self.provider.find_refund(row, attempt["payment_id"])
+            if existing:
+                return self.save_refund_id(row, existing)
+        if time.time() - attempt["started"] >= 23 * 3600:
+            raise Conflict("Retry window expired. Check Stripe manually.")
         payment = attempt["payment_id"] or self.provider.payment(row)
         with self.connection(True) as db:
             current = self.attempt(db, case_id)
@@ -255,6 +259,10 @@ class Ledger:
                 (payment, case_id),
             )
         refund = self.provider.refund(row, payment)
+        return self.save_refund_id(row, refund)
+
+    def save_refund_id(self, row, refund):
+        case_id = row["id"]
         with self.connection(True) as db:
             current = self.attempt(db, case_id)
             require(current["refund_id"] in (None, refund))
@@ -272,8 +280,15 @@ class Ledger:
         with self.connection() as db:
             row = self.get(db, workspace, case_id)
             attempt = self.attempt(db, case_id)
-            if not attempt or not attempt["refund_id"]:
+            if not attempt or not attempt["payment_id"]:
                 raise Conflict("Submit the approved test refund first.")
+        if not attempt["refund_id"]:
+            existing = self.provider.find_refund(row, attempt["payment_id"])
+            if not existing:
+                raise Conflict("No matching refund found. Retry the original case.")
+            self.save_refund_id(row, existing)
+            with self.connection() as db:
+                attempt = self.attempt(db, case_id)
         event = self.provider.notification(attempt, row["amount"])
         if event is None:
             return "awaiting_confirmation"
@@ -316,6 +331,7 @@ class Ledger:
         with self.connection() as db:
             rows = db.execute(
                 """SELECT c.*, r.ref, s.mode, s.started, s.refund_id, s.event_id,
+                       s.payment_id IS NOT NULL AS payment_created,
                        s.duplicates FROM cases c LEFT JOIN stripe_attempts s
                               ON c.id=s.case_id LEFT JOIN receipts r
                               ON c.id=r.case_id AND c.status='refunded'

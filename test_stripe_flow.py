@@ -64,6 +64,8 @@ class StripeFlowTests(unittest.TestCase):
                 currency="usd",
                 amount_received=2400,
             )
+        elif path == "/v1/refunds" and request.method == "GET":
+            data = {"data": [], "has_more": False}
         elif path == "/v1/refunds":
             self.assertEqual(form["payment_intent"], ["pi_case"])
             self.assertEqual(form["metadata[relay_case]"], [self.case])
@@ -157,6 +159,27 @@ class StripeFlowTests(unittest.TestCase):
                 self.store.notification("desk", self.case), "duplicate_ignored"
             )
 
+    def test_cached_500_reconciles_without_reposting(self):
+        self.approve()
+
+        def cached_error(request):
+            if request.url.path != "/v1/refunds":
+                return self.stripe(request)
+            if request.method == "POST":
+                return httpx.Response(500)
+            self.assertEqual(request.url.params["payment_intent"], "pi_case")
+            refund = self.stripe(
+                httpx.Request("GET", "https://api.stripe.com/v1/events/evt_case")
+            ).json()["data"]["object"]
+            return httpx.Response(200, json={"data": [refund], "has_more": False})
+
+        self.provider.transport = httpx.MockTransport(cached_error)
+        with self.assertRaises(ProviderError):
+            self.store.process("desk", self.case)
+        self.status = "succeeded"
+        self.assertEqual(self.store.notification("desk", self.case), "refunded")
+        self.assertEqual(self.store.cases("desk")[0]["ref"], "re_case")
+
     def test_lost_responses_reuse_distinct_keys_across_restarts(self):
         self.approve()
         for path in ["/v1/payment_intents", "/v1/refunds"]:
@@ -164,7 +187,7 @@ class StripeFlowTests(unittest.TestCase):
             with self.assertRaises(ProviderError):
                 Ledger(self.path, self.provider).process("desk", self.case)
         self.store.process("desk", self.case)
-        keys = [key for _, _, key in self.calls]
+        keys = [key for method, _, key in self.calls if method == "POST"]
         self.assertEqual(
             keys, [f"relay:payment:{self.case}"] * 2 + [f"relay:refund:{self.case}"] * 2
         )
@@ -177,7 +200,7 @@ class StripeFlowTests(unittest.TestCase):
                 self.store.process("desk", self.case)
         with self.assertRaises(Conflict):
             self.store.process("desk", self.case)
-        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(sum(method == "POST" for method, *_ in self.calls), 2)
 
     def test_concurrent_notifications_commit_once(self):
         self.approve()

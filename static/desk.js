@@ -102,7 +102,7 @@ function showDelivery(c) {
   $("refunds").textContent = Number(Boolean(c.refund_id));
   $("receipts").textContent = Number(Boolean(c.ref));
   $("duplicates").textContent = c.duplicates;
-  $("notify").hidden = !c.refund_id;
+  $("notify").hidden = !c.refund_id && !c.payment_created;
   $("notify").textContent = c.event_id
     ? "Replay same notification"
     : fixture

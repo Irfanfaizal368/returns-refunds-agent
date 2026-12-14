@@ -80,6 +80,22 @@ class StripeTest:
         validate_refund(refund, case, payment)
         return refund["id"]
 
+    def find_refund(self, case, payment):
+        page = self.call("refunds", params={"payment_intent": payment, "limit": 2})
+        records = page.get("data")
+        # This test payment belongs to exactly one case. Ambiguity needs review.
+        require(
+            isinstance(records, list)
+            and page.get("has_more") is False
+            and len(records) <= 1
+        )
+        if not records:
+            return None
+        refund = records[0]
+        require(isinstance(refund, dict) and str(refund.get("id")).startswith("re_"))
+        validate_refund(refund, case, payment)
+        return refund["id"]
+
     def matching_event(self, event, attempt):
         refund = event_refund(event)
         if event.get("type") == "charge.refunded":
@@ -159,6 +175,9 @@ class StripeFixture:
 
     def refund(self, case, payment):
         return "re_demo_" + case["id"]
+
+    def find_refund(self, case, payment):
+        return None
 
     def notification(self, attempt, amount):
         return {
