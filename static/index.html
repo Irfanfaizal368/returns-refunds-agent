@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Relay — Returns desk</title>
+    <link rel="stylesheet" href="/static/desk.css" />
+    <script src="/static/desk.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" />
+            <path d="M14 9l-6 6 6 6m-5-6h13a6 6 0 010 12h-6" /></svg
+          >Relay
+        </div>
+        <a href="/docs" target="_blank" rel="noopener">API docs ↗</a>
+        <a
+          href="https://github.com/Irfanfaizal368/returns-refunds-agent"
+          target="_blank"
+          rel="noopener"
+          >GitHub ↗</a
+        >
+        <button id="reset" type="button">New workspace</button>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Returns desk</h1>
+          <p>
+            Check a customer request, review the case and simulate a refund.
+          </p>
+        </div>
+        <span class="mode">Sandbox · No real payments</span>
+      </div>
+      <p id="error" role="alert" hidden></p>
+      <div class="grid">
+        <section>
+          <div class="heading">
+            <span>01</span>
+            <h2>Customer request</h2>
+          </div>
+          <div class="body">
+            <label for="sample">Sample scenario</label>
+            <select id="sample"></select>
+            <form id="intake">
+              <label for="message">Customer message</label>
+              <textarea
+                id="message"
+                rows="4"
+                required
+                minlength="3"
+                maxlength="500"
+              ></textarea>
+              <label class="ai"
+                ><input type="checkbox" id="ai" /> Use Groq AI for
+                classification</label
+              >
+              <small id="privacy"
+                >Use fictional details only. With AI on, the message is sent to
+                Groq.</small
+              >
+              <button class="primary wide">
+                Check request <span aria-hidden="true">→</span>
+              </button>
+            </form>
+            <div id="answer" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <section>
+          <div class="heading">
+            <span>02</span>
+            <h2>Human review</h2>
+            <span id="count">0 pending</span>
+          </div>
+          <div id="empty">
+            <svg viewBox="0 0 230 145" aria-hidden="true">
+              <ellipse cx="109" cy="127" rx="92" ry="10" fill="var(--soft)" />
+              <g
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path d="M56 59l55-24 56 24-55 25z" fill="var(--peach)" />
+                <path d="M56 59v49l56 25V84z" fill="var(--tint)" />
+                <path d="M167 59v49l-55 25V84z" fill="var(--peach)" />
+                <path d="M78 50l12-6 55 25v20l-12 5V75z" fill="var(--accent)" />
+                <path d="M68 85l24 11v13L68 98z" fill="white" />
+                <path
+                  d="M72 92l11 5M138 33c6-27 55-21 49 11m-9-10l9 11 11-9M37 56v12m-6-6h12M194 86v12m-6-6h12"
+                  fill="none"
+                />
+              </g>
+            </svg>
+            <h3>No cases yet</h3>
+            <p>
+              Eligible requests appear here for your decision. Start with the
+              damaged headphones.
+            </p>
+          </div>
+          <div class="body" id="queue" hidden>
+            <label for="cases">Case history</label>
+            <select id="cases"></select>
+            <div id="detail" aria-live="polite"></div>
+            <form id="review" hidden>
+              <label for="reviewer">Reviewer alias</label>
+              <input
+                id="reviewer"
+                required
+                maxlength="40"
+                placeholder="e.g. Sam"
+                autocomplete="off"
+              />
+              <div class="row">
+                <button value="reject">Reject</button
+                ><button value="approve" class="primary">Approve</button>
+              </div>
+            </form>
+            <button id="process" class="primary wide" hidden>
+              Simulate refund
+            </button>
+            <h3 class="trail">Activity</h3>
+            <ol id="events"></ol>
+          </div>
+        </section>
+      </div>
+      <footer>
+        Policy · Days 0–30 after delivery, up to the remaining paid balance. One
+        case per order in each workspace.
+      </footer>
+    </main>
+  </body>
+</html>

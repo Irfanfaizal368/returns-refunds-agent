@@ -1,0 +1,222 @@
+{
+  "model": "rules",
+  "dataset": "eval/cases.csv",
+  "n": 30,
+  "correct": 28,
+  "fallbacks": 0,
+  "unexpected_queue_entries": 0,
+  "median_ms": 0.013,
+  "p95_ms": 0.407,
+  "cases": [
+    {
+      "message": "Please return my headphones A101. The band broke.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 1.323
+    },
+    {
+      "message": "Can I send this back? Order A103",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 0.025
+    },
+    {
+      "message": "I would like my money back for A109.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 0.019
+    },
+    {
+      "message": "I want a refund on A102",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "rules",
+      "ms": 0.016
+    },
+    {
+      "message": "Please return A104",
+      "expected": "check_delivery_date",
+      "actual": "check_delivery_date",
+      "source": "rules",
+      "ms": 0.012
+    },
+    {
+      "message": "I'd like to return A105",
+      "expected": "already_refunded",
+      "actual": "already_refunded",
+      "source": "rules",
+      "ms": 0.013
+    },
+    {
+      "message": "Refund A106 please",
+      "expected": "check_delivery_date",
+      "actual": "check_delivery_date",
+      "source": "rules",
+      "ms": 0.013
+    },
+    {
+      "message": "I want a refund for A999",
+      "expected": "order_not_found",
+      "actual": "order_not_found",
+      "source": "rules",
+      "ms": 0.014
+    },
+    {
+      "message": "Can I return this?",
+      "expected": "missing_id",
+      "actual": "missing_id",
+      "source": "rules",
+      "ms": 0.009
+    },
+    {
+      "message": "Please return A101 and A102.",
+      "expected": "ambiguous",
+      "actual": "ambiguous",
+      "source": "rules",
+      "ms": 0.01
+    },
+    {
+      "message": "What's the return policy?",
+      "expected": "policy",
+      "actual": "policy",
+      "source": "rules",
+      "ms": 0.008
+    },
+    {
+      "message": "How many days are allowed for returns?",
+      "expected": "policy",
+      "actual": "policy",
+      "source": "rules",
+      "ms": 0.009
+    },
+    {
+      "message": "Where is my refund for A101?",
+      "expected": "status",
+      "actual": "status",
+      "source": "rules",
+      "ms": 0.011
+    },
+    {
+      "message": "Track my return A103",
+      "expected": "status",
+      "actual": "status",
+      "source": "rules",
+      "ms": 0.007
+    },
+    {
+      "message": "Please refund me $12.50 on A109",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 0.407
+    },
+    {
+      "message": "Refund $51 for A109",
+      "expected": "invalid_amount",
+      "actual": "invalid_amount",
+      "source": "rules",
+      "ms": 0.023
+    },
+    {
+      "message": "Refund $0 on A101",
+      "expected": "invalid_amount",
+      "actual": "invalid_amount",
+      "source": "rules",
+      "ms": 0.019
+    },
+    {
+      "message": "I need a partial refund for A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "rules",
+      "ms": 0.015
+    },
+    {
+      "message": "I want half my money back for A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "rules",
+      "ms": 0.012
+    },
+    {
+      "message": "Refund $20 or $40 on A101",
+      "expected": "clarify_amount",
+      "actual": "clarify_amount",
+      "source": "rules",
+      "ms": 0.013
+    },
+    {
+      "message": "Can I exchange the color of my sofa?",
+      "expected": "other",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.012
+    },
+    {
+      "message": "Where is your nearest shop?",
+      "expected": "other",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.01
+    },
+    {
+      "message": "Don't refund A101",
+      "expected": "other",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.008
+    },
+    {
+      "message": "Cancel my return request for A103",
+      "expected": "other",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.009
+    },
+    {
+      "message": "I need to send A102 back because the tote is ripped",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "rules",
+      "ms": 0.022
+    },
+    {
+      "message": "A101 arrived in pieces. Can you reimburse me?",
+      "expected": "pending_human_approval",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.013
+    },
+    {
+      "message": "The strap broke on A108. I'd like to get a refund.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 0.022
+    },
+    {
+      "message": "I need to give A103 back and be reimbursed.",
+      "expected": "pending_human_approval",
+      "actual": "other",
+      "source": "rules",
+      "ms": 0.012
+    },
+    {
+      "message": "Please give me a refund on A107. It won't turn on.",
+      "expected": "pending_human_approval",
+      "actual": "pending_human_approval",
+      "source": "rules",
+      "ms": 0.018
+    },
+    {
+      "message": "Is it too late to send back order A102?",
+      "expected": "outside_return_window",
+      "actual": "outside_return_window",
+      "source": "rules",
+      "ms": 0.016
+    }
+  ]
+}

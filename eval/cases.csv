@@ -1,0 +1,31 @@
+message,expected
+Please return my headphones A101. The band broke.,pending_human_approval
+Can I send this back? Order A103,pending_human_approval
+I would like my money back for A109.,pending_human_approval
+I want a refund on A102,outside_return_window
+Please return A104,check_delivery_date
+I'd like to return A105,already_refunded
+Refund A106 please,check_delivery_date
+I want a refund for A999,order_not_found
+Can I return this?,missing_id
+Please return A101 and A102.,ambiguous
+What's the return policy?,policy
+How many days are allowed for returns?,policy
+Where is my refund for A101?,status
+Track my return A103,status
+Please refund me $12.50 on A109,pending_human_approval
+Refund $51 for A109,invalid_amount
+Refund $0 on A101,invalid_amount
+I need a partial refund for A101,clarify_amount
+I want half my money back for A101,clarify_amount
+Refund $20 or $40 on A101,clarify_amount
+Can I exchange the color of my sofa?,other
+Where is your nearest shop?,other
+Don't refund A101,other
+Cancel my return request for A103,other
+I need to send A102 back because the tote is ripped,outside_return_window
+A101 arrived in pieces. Can you reimburse me?,pending_human_approval
+The strap broke on A108. I'd like to get a refund.,pending_human_approval
+I need to give A103 back and be reimbursed.,pending_human_approval
+Please give me a refund on A107. It won't turn on.,pending_human_approval
+Is it too late to send back order A102?,outside_return_window

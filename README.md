@@ -1,2 +1,99 @@
-# returns-refunds-agent
-AI returns assistant that checks orders against refund policies and requires human approval before processing a refund.
+# Relay · Returns & refunds agent
+
+[Try the live demo](https://returns-refunds-agent.onrender.com/) · [Explore the API](https://returns-refunds-agent.onrender.com/docs) · [Walk through a lost payment response](#try-it)
+
+What if the refund succeeded, but the payment provider lost its response? Relay records a simulated receipt independently of the case status. A retry checks for that receipt instead of paying twice.
+
+**FastAPI · SQLite · Groq structured outputs · Python 3.10+**
+
+All orders are fictional. A visitor plays both customer and reviewer. No payment network is connected. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
+
+[Watch the 38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
+
+![Recorded API responses: a late request, a blocked attempt before approval, then a lost response and reconciliation](docs/relay.gif)
+
+## Try it
+
+1. Choose **A108 · Lost payment response**. Use local rules or opt in to Groq classification. Click **Check request**.
+2. Review the amount and delivery date. Enter a fictional alias and approve. Approval alone doesn't create a receipt.
+3. Click **Simulate $159.00 refund**, then **Reconcile receipt**. Check the activity history for one submission.
+4. Try **A102** (day 31), **A107** (decline), or **A109** ($65 paid, $15 previously refunded). Ask for `Refund $50.01 for A109` to see the balance check.
+
+## What was measured?
+
+| First run on 24 new synthetic messages | Exact routing | Unexpected cases | Median / p95 |
+|---|---:|---:|---:|
+| Local rules | 20/24 | 1 | 0.019 / 0.452 ms |
+| Groq GPT-OSS 20B + policy | 22/24 | 1 | 251 / 364 ms |
+
+Groq recognized indirect requests but sent a replacement request to review. After adding guards for exchanges and status questions, **23/24** AI-assisted routes matched on the same set, with **zero unexpected cases**. That's a regression result, not a new holdout. No benchmark message authorized a payment. [See the mistakes, cost estimate and raw runs](eval/README.md).
+
+**Reliability:** the concurrency test sends 16 intake requests for one order, races 8 reviews, then makes 16 processing calls. It asserts one case, one successful review, one receipt and four audit events. Tests also cover rejection, payment changes, declines, replays and database reopening.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Client[Browser or API client] --> API[FastAPI]
+  API --> Intake[Request classifier]
+  Intake -->|Opt in| Groq[Groq JSON schema]
+  Intake -->|Default or failure| Rules[Local rules]
+  Rules --> Policy[Order lookup and policy]
+  Groq -->|Intent and reason only| Policy
+  Policy -->|Eligible| Pending[(SQLite pending case)]
+  Policy -->|Ineligible or unclear| Explain[Policy explanation]
+  Pending --> Review{Human review}
+  Review -->|Reject| Closed[Closed]
+  Review -->|Approve| Ready[Approved]
+  Ready -->|Explicit process call| Pay[Recheck order and balance]
+  Pay --> Sandbox[Local payment simulator]
+  Sandbox --> Receipt[(One receipt per case)]
+  Receipt -->|Acknowledge or reconcile| Done[Refund simulated]
+```
+
+- **Language is advisory.** The model returns two enums, not tool calls. Python extracts order IDs and explicit USD amounts, evaluates days 0–30 inclusive and generates explanations. Invalid output, timeouts and rate limits fall back to rules. Natural language can still be misunderstood; inspect the proposed amount before approving.
+- **Clarification is intentional.** Use a short, unconditional request like `Refund $20 for A101`. The rules may ask again for a message with `if` or an adjustment word like `less`, even when it describes something unrelated. Bare fractions such as `received 1/2` are ambiguous; use `received on 1/2` for a date. A clarification creates no case.
+- **Decisions are final.** A unique `(workspace, order_id)` prevents competing cases. Partial refunds use integer cents, capped at paid minus prior refunds. This sandbox permits only one case even after a rejection or partial refund.
+- **Two commits model a lost acknowledgment.** SQLite WAL plus `BEGIN IMMEDIATE` serializes writes. The simulator stores a receipt keyed by case ID before acknowledging it. A108 deliberately skips acknowledgment; a retry finds the receipt and records `reconciled`. A107 declines without a receipt. This is not a guarantee about an external processor.
+
+## Run locally
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -v
+uvicorn api:create_app --factory --port 8321 --no-access-log
+```
+
+Open [the desk](http://127.0.0.1:8321) or [interactive OpenAPI docs](http://127.0.0.1:8321/docs). To use [Groq structured outputs](https://console.groq.com/docs/structured-outputs), set `GROQ_API_KEY` in the server environment before starting. Local rules require no credentials. `RETURNS_DB` defaults to `returns.db`; reuse the file to retain cases between restarts.
+
+From another terminal with the virtual environment active, run `python demo.py` or `python demo.py --ai` to replay the API workflow in a fresh workspace. The animation condenses the recorded JSON responses and uses a **scripted** reviewer action.
+
+### HTTP integration
+
+Use a random 32-byte lowercase hex `X-Workspace` header on every `/api` request. Keep it private. The server stores its hash; the browser retains the key in local storage when available.
+
+```bash
+desk=http://127.0.0.1:8321
+workspace=$(python -c 'import secrets; print(secrets.token_hex(32))')
+curl -s "$desk/api/intake" -H "X-Workspace: $workspace" \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Please refund me $12.50 for A109","use_ai":false}'
+```
+
+| Route | Contract |
+|---|---|
+| `GET /health` | Storage readiness, configured AI and payment mode |
+| `POST /api/intake` | Message (3–500 characters), optional `use_ai`; returns status, explanation, amount in cents and case ID when applicable |
+| `GET /api/cases` | This workspace's cases, newest first, with reviewer, events and acknowledged receipt |
+| `POST /api/cases/{id}/review` | `{"decision":"approve","reviewer":"Sam"}` or `reject` |
+| `POST /api/cases/{id}/process` | Send `{}`. Returns `refunded`, `declined` or `timeout`; retry the same case on timeout |
+
+Business outcomes use HTTP 200. Missing case: 404. Invalid transition: 409. Missing or oversized POST length: 413. Invalid input: 422. Write limit: 429. Storage error: 503. Refresh case history before retrying.
+
+### Deployment boundaries
+
+Run one worker: `uvicorn api:create_app --factory --host 0.0.0.0 --port "$PORT" --no-access-log`. Set `/health` as the health check. Data on an ephemeral filesystem can disappear on restart or deploy. Limits are shared **per process**: 100 POSTs/minute and up to 6 Groq calls/minute or 100/day, reset by restart. These are not billing controls.
+
+Use fictional data only. With AI enabled, the message goes to Groq; the ledger retains the reason and reviewer alias, not the message. **New workspace** rotates the local key; it does not delete records. A workspace key grants both roles, not verified employee identity. Before real use: authenticated roles and order ownership, durable shared storage, retention controls, distributed rate limits, and a provider with idempotency keys and verified reconciliation.
