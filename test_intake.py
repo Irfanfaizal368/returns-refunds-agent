@@ -41,6 +41,9 @@ class IntakeTests(unittest.TestCase):
     def test_balance_after_previous_refund(self):
         self.assertEqual(analyze("Return A109").amount, 5000)
         self.assertEqual(analyze("Refund me $12.50 on A109").amount, 1250)
+        self.assertEqual(analyze("Refund A109 for $12.50").amount, 1250)
+        self.assertEqual(analyze("Refund order #A109 for $12.50").amount, 1250)
+        self.assertIsNone(analyze("Refund A109 which cost $12.50").amount)
         self.assertEqual(analyze("Refund $60 on A109").status, "invalid_amount")
 
     def test_ambiguous_or_missing_data(self):

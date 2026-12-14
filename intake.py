@@ -188,7 +188,8 @@ def analyze(message, key=None, usage=None):
             ):
                 # A price mentioned in passing isn't reliable authorization for a partial amount.
                 match = re.search(
-                    r"\b(?:refund|credit)(?: me| of| for)?\s*\$\s*([0-9]{1,6}(?:\.[0-9]{1,2})?)(?=$|\s|[.,!?](?:\s|$))",
+                    r"\b(?:refund|credit)(?:\s+me)?(?:\s+(?:order\s+)?#?[a-z]\d{3,8})?"
+                    r"(?:\s+(?:of|for))?\s*\$\s*([0-9]{1,6}(?:\.[0-9]{1,2})?)(?=$|\s|[.,!?](?:\s|$))",
                     message,
                     re.I,
                 )
