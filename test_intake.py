@@ -24,6 +24,11 @@ class IntakeTests(unittest.TestCase):
         for key in (None, "test"):
             for text, status in [
                 ("Has my return for A101 been processed?", "status"),
+                ("When will I get my refund for A101?", "status"),
+                (
+                    "When I opened the box, it was damaged. Please return A101.",
+                    "pending_human_approval",
+                ),
                 ("Is my refund for A101 pending?", "status"),
                 ("Have you received my return A101?", "status"),
                 ("What's your return window?", "policy"),

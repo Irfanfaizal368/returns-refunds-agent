@@ -99,7 +99,8 @@ def offline(message):
             break
     intent = "other"
     if re.search(
-        r"\b(?:status|track|(?:where|when).*(?:refund|return)"
+        r"\b(?:status|track|(?:where|when)(?:['’]s|\s+(?:is|are|will|can|should|did|do|does|was|has|have|my))\b"
+        r"[^,;.!?\n]*\b(?:refund|return)"
         r"|(?:refund|return)(?:\s+for\s+#?[a-z]\d+)?"
         r"(?:\s+(?:is|was|has|been|still|being|already))*\s+(?:processed|pending|received|approved|issued)"
         r"|(?:have|has|did)\s+you\s+receive[d]?\s+my\s+return)\b",
