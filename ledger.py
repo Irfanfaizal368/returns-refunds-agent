@@ -8,6 +8,14 @@ from contextlib import closing, contextmanager
 from catalog import assess, lookup
 from human_review import record_review
 from refund_simulator import simulate_refund
+from stripe_test import (
+    REFUND_EVENTS,
+    TERMINAL,
+    StripeFixture,
+    event_refund,
+    require,
+    validate_refund,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -29,6 +37,11 @@ CREATE TABLE IF NOT EXISTS receipts (
     case_id TEXT PRIMARY KEY REFERENCES cases ON DELETE CASCADE,
     ref TEXT UNIQUE NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0)
 );
+CREATE TABLE IF NOT EXISTS stripe_attempts (
+    case_id TEXT PRIMARY KEY REFERENCES cases ON DELETE CASCADE,
+    mode TEXT NOT NULL, started INTEGER, payment_id TEXT UNIQUE,
+    refund_id TEXT UNIQUE, event_id TEXT UNIQUE, duplicates INTEGER NOT NULL DEFAULT 0
+);
 """
 
 
@@ -41,8 +54,9 @@ class Missing(Exception):
 
 
 class Ledger:
-    def __init__(self, path):
+    def __init__(self, path, provider=None):
         self.path = path
+        self.provider = provider or StripeFixture()
         with closing(sqlite3.connect(path)) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
@@ -106,6 +120,11 @@ class Ledger:
                     order["refunded_cents"],
                 ),
             )
+            if order["outcome"] == "stripe":
+                db.execute(
+                    "INSERT INTO stripe_attempts(case_id,mode) VALUES(?,?)",
+                    (case_id, self.provider.mode),
+                )
             self.event(db, case_id, "requested")
             return status, case_id
 
@@ -125,6 +144,20 @@ class Ledger:
             self.event(db, case_id, status)
         return status
 
+    @staticmethod
+    def checked_order(row):
+        original = lookup(row["order_id"])
+        if (
+            not original
+            or original["paid_cents"] != row["paid"]
+            or original["refunded_cents"] != row["previous"]
+        ):
+            raise Conflict("The order changed. Check the payment before retrying.")
+        status, _ = assess(row["order_id"], row["amount"])
+        if status != "pending_human_approval":
+            raise Conflict("Order no longer eligible")
+        return original
+
     def _sandbox(self, workspace, case_id):
         # Commit the provider receipt independently: a lost reply must not pay twice.
         with self.connection(True) as db:
@@ -138,17 +171,8 @@ class Ledger:
             ).fetchone():
                 return "reconcile"
             key = row["order_id"]
-            original = lookup(key)
-            if (
-                not original
-                or original["paid_cents"] != row["paid"]
-                or original["refunded_cents"] != row["previous"]
-            ):
-                raise Conflict("The order changed. Check the payment before retrying.")
-            status, amount = assess(key, row["amount"])
-            if status != "pending_human_approval":
-                raise Conflict("Order no longer eligible")
-            charge = {**original, "paid_cents": amount}
+            original = self.checked_order(row)
+            charge = {**original, "paid_cents": row["amount"]}
             review = {"decision": "approve", "reviewer": row["reviewer"]}
             result = {}
             if (
@@ -170,7 +194,35 @@ class Ledger:
                 return "timeout"
             return "ok"
 
+    def attempt(self, db, case_id):
+        attempt = db.execute(
+            "SELECT * FROM stripe_attempts WHERE case_id=?", (case_id,)
+        ).fetchone()
+        if attempt and attempt["mode"] != self.provider.mode:
+            raise Conflict("Reopen this case with its original payment provider.")
+        return attempt
+
     def process(self, workspace, case_id):
+        with self.connection(True) as db:
+            row = self.get(db, workspace, case_id)
+            if row["status"] == "refunded":
+                return "refunded"
+            if row["status"] != "approved":
+                raise Conflict("Only approved cases can be processed")
+            attempt = self.attempt(db, case_id)
+            if attempt:
+                if attempt["refund_id"]:
+                    return "awaiting_confirmation"
+                self.checked_order(row)
+                if attempt["started"] is None:
+                    db.execute(
+                        "UPDATE stripe_attempts SET started=? WHERE case_id=?",
+                        (int(time.time()), case_id),
+                    )
+                    self.event(db, case_id, "stripe_started")
+                    attempt = self.attempt(db, case_id)
+        if attempt:
+            return self.submit_stripe(row, attempt)
         result = self._sandbox(workspace, case_id)
         if result not in ("ok", "reconcile"):
             return result
@@ -183,10 +235,105 @@ class Ledger:
                 )
         return "refunded"
 
+    def submit_stripe(self, row, attempt):
+        # No database lock across I/O. Concurrent starts use identical provider keys.
+        case_id = row["id"]
+        if attempt["payment_id"]:
+            existing = self.provider.find_refund(row, attempt["payment_id"])
+            if existing:
+                return self.save_refund_id(row, existing)
+        if time.time() - attempt["started"] >= 23 * 3600:
+            raise Conflict("Retry window expired. Check Stripe manually.")
+        payment = attempt["payment_id"] or self.provider.payment(row)
+        with self.connection(True) as db:
+            current = self.attempt(db, case_id)
+            require(current["payment_id"] in (None, payment))
+            if current["refund_id"]:
+                return (
+                    self.get(db, row["workspace"], case_id)["status"]
+                    if current["event_id"]
+                    else "awaiting_confirmation"
+                )
+            db.execute(
+                "UPDATE stripe_attempts SET payment_id=? WHERE case_id=?",
+                (payment, case_id),
+            )
+        refund = self.provider.refund(row, payment)
+        return self.save_refund_id(row, refund)
+
+    def save_refund_id(self, row, refund):
+        case_id = row["id"]
+        with self.connection(True) as db:
+            current = self.attempt(db, case_id)
+            require(current["refund_id"] in (None, refund))
+            if not current["refund_id"]:
+                db.execute(
+                    "UPDATE stripe_attempts SET refund_id=? WHERE case_id=?",
+                    (refund, case_id),
+                )
+                self.event(db, case_id, "stripe_pending")
+            if current["event_id"]:
+                return self.get(db, row["workspace"], case_id)["status"]
+        return "awaiting_confirmation"
+
+    def notification(self, workspace, case_id):
+        with self.connection() as db:
+            row = self.get(db, workspace, case_id)
+            attempt = self.attempt(db, case_id)
+            if not attempt or not attempt["payment_id"]:
+                raise Conflict("Submit the approved test refund first.")
+        if not attempt["refund_id"]:
+            existing = self.provider.find_refund(row, attempt["payment_id"])
+            if not existing:
+                raise Conflict("No matching refund found. Retry the original case.")
+            self.save_refund_id(row, existing)
+            with self.connection() as db:
+                attempt = self.attempt(db, case_id)
+        event = self.provider.notification(attempt, row["amount"])
+        if event is None:
+            return "awaiting_confirmation"
+        refund = event_refund(event)
+        validate_refund(refund, row, attempt["payment_id"])
+        require(
+            event.get("livemode") is False
+            and event.get("type") in REFUND_EVENTS
+            and str(event.get("id")).startswith("evt_")
+            and attempt["event_id"] in (None, event["id"])
+            and refund.get("id") == attempt["refund_id"]
+            and refund.get("status") in TERMINAL
+        )
+        with self.connection(True) as db:
+            current = self.attempt(db, case_id)
+            if current["event_id"]:
+                db.execute(
+                    "UPDATE stripe_attempts SET duplicates=duplicates+1 WHERE case_id=?",
+                    (case_id,),
+                )
+                if not current["duplicates"]:
+                    self.event(db, case_id, "stripe_duplicate")
+                return "duplicate_ignored"
+            require(self.get(db, workspace, case_id)["status"] == "approved")
+            status = "refunded" if refund["status"] == "succeeded" else "declined"
+            db.execute(
+                "UPDATE stripe_attempts SET event_id=? WHERE case_id=?",
+                (event["id"], case_id),
+            )
+            if status == "refunded":
+                db.execute(
+                    "INSERT INTO receipts VALUES(?,?,?)",
+                    (case_id, refund["id"], row["amount"]),
+                )
+            db.execute("UPDATE cases SET status=? WHERE id=?", (status, case_id))
+            self.event(db, case_id, "stripe_" + status)
+            return status
+
     def cases(self, workspace):
         with self.connection() as db:
             rows = db.execute(
-                """SELECT c.*, r.ref FROM cases c LEFT JOIN receipts r
+                """SELECT c.*, r.ref, s.mode, s.started, s.refund_id, s.event_id,
+                       s.payment_id IS NOT NULL AS payment_created,
+                       s.duplicates FROM cases c LEFT JOIN stripe_attempts s
+                              ON c.id=s.case_id LEFT JOIN receipts r
                               ON c.id=r.case_id AND c.status='refunded'
                               WHERE workspace=? ORDER BY c.rowid DESC""",
                 (workspace,),
@@ -195,6 +342,8 @@ class Ledger:
             for row in rows:
                 item = dict(row)
                 del item["workspace"]
+                if item["refund_id"] and item["status"] == "approved":
+                    item["status"] = "awaiting_confirmation"
                 item["events"] = [
                     dict(e)
                     for e in db.execute(

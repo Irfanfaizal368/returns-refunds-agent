@@ -12,6 +12,7 @@ ORDERS = {
     "A107": ("Bluetooth speaker", 5, 7500, 0, "decline"),
     "A108": ("Weekender bag", 8, 15900, 0, "timeout"),
     "A109": ("Linen shirt", 14, 6500, 1500, "ok"),
+    "A110": ("Travel adapter", 6, 2400, 0, "stripe"),
 }
 
 

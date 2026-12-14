@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from intake import analyze
 from ledger import Conflict, Ledger, Missing
+from stripe_test import ProviderError, StripeFixture, StripeTest
 
 STATIC = Path(__file__).parent / "static"
 
@@ -53,7 +54,9 @@ class Limit:
 
 def create_app():
     app = FastAPI(title="Returns desk · simulation", version="1.0")
-    ledger = Ledger(os.getenv("RETURNS_DB", "returns.db"))
+    stripe_key = os.getenv("RELAY_STRIPE_TEST_KEY")
+    provider = StripeTest(stripe_key) if stripe_key else StripeFixture()
+    ledger = Ledger(os.getenv("RETURNS_DB", "returns.db"), provider)
     key = os.getenv("GROQ_API_KEY")
     writes = Limit(100, 60)
     ai_minute, ai_day = Limit(6, 60), Limit(100, 86400)
@@ -87,6 +90,15 @@ def create_app():
             {"detail": "Storage unavailable. Refresh before retrying."}, status_code=503
         )
 
+    @app.exception_handler(ProviderError)
+    async def provider_unavailable(request, exc):
+        return JSONResponse(
+            {
+                "detail": "Stripe test result unavailable. Retry this case, not a new one."
+            },
+            status_code=502,
+        )
+
     @app.exception_handler(Conflict)
     @app.exception_handler(Missing)
     async def rejected(request, exc):
@@ -107,7 +119,12 @@ def create_app():
     def health():
         with ledger.connection() as db:
             db.execute("SELECT 1 FROM cases LIMIT 1")
-        return {"status": "ok", "payments": "simulated", "ai_available": bool(key)}
+        return {
+            "status": "ok",
+            "payments": "simulated",
+            "a110": provider.mode,
+            "ai_available": bool(key),
+        }
 
     @app.get("/api/cases")
     def cases(space: Space):
@@ -151,6 +168,10 @@ def create_app():
     @app.post("/api/cases/{case_id}/process")
     def process(case_id: CaseID, space: Space):
         return {"status": ledger.process(space, case_id)}
+
+    @app.post("/api/cases/{case_id}/notification")
+    def notification(case_id: CaseID, space: Space):
+        return {"status": ledger.notification(space, case_id)}
 
     @app.get("/", include_in_schema=False)
     def home():
