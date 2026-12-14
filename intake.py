@@ -174,7 +174,7 @@ def analyze(message, key=None, usage=None):
         r"\b(?:cancel|never mind|ignore|no refund|not to refund|not asking|no longer want a refund|replacement|exchange"
         r"|(?:not|never|(?:do|will|would|am|is|can)\s+not|(?:don|won|wouldn|can)['’]t)"
         r"\s+(?:(?:going|want|need|ask|for|a|the|my|to|please|issue|start|process|approve|be|any)\s+)*"
-        r"(?:return|returning|refund|refunded|refunding|send back|money back))\b",
+        r"(?:return|returning|refund|be refunded|refunding|send back|money back))\b",
         message,
         re.I,
     ):

@@ -8,7 +8,11 @@ from intake import analyze
 
 class IntakeTests(unittest.TestCase):
     def test_negative_reason_is_not_a_cancellation(self):
-        for reason in ("I don’t like the fit", "The headphones do not work"):
+        for reason in (
+            "I don’t like the fit",
+            "The headphones do not work",
+            "I was never refunded",
+        ):
             self.assertEqual(analyze(f"{reason}. Please refund A101").amount, 12900)
         for text in (
             "Don't issue a refund for A101",
