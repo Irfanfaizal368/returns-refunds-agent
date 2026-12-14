@@ -66,6 +66,10 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(analyze("Refund $60 on A109").status, "invalid_amount")
 
     def test_delivery_details_are_not_amounts_or_currency(self):
+        self.assertEqual(
+            analyze("Refund $20 for A101. It arrived on 5/12 in a damaged box.").amount,
+            2000,
+        )
         for text in (
             "Refund A101. It arrived damaged on 5/12.",
             "Refund A101. It was shipped to Singapore.",
