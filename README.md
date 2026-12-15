@@ -8,9 +8,24 @@ What if a refund succeeds but confirmation arrives late or twice? Relay uses AI 
 
 All orders are fictional. A visitor plays both customer and reviewer. The public demo uses local simulation. [Stripe test mode](#delayed-stripe-test-refund) is optional for private runs. Render Free may take a minute to wake up after inactivity, and demo cases can reset.
 
-**[Watch: one Stripe sandbox refund, two notifications (44 seconds)](docs/a110-stripe-test.mp4)** · [Offline version](docs/a110-offline.mp4) · [38-second API trace](docs/relay.mp4) · [Raw HTTP results](docs/demo.jsonl) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
+**[Watch: one Stripe sandbox refund, two notifications (44 seconds)](docs/a110-stripe-test.mp4)** · [Architecture](#architecture) · [Evaluation and failures](eval/README.md) · [Run locally](#run-locally)
+
+### What happens when a payment response goes missing?
+
+| Case | What to try | Expected evidence |
+| --- | --- | --- |
+| A108 · lost response | Retry the same simulated refund. | One stored receipt, then a reconciliation event. |
+| A110 · delayed event | Replay the same confirmation. | No second receipt; the duplicate count increases. |
+| A109 · partial refund | Ask for $50.01 when only $50 remains. | Policy blocks the excess before payment. |
+
+<details>
+<summary>API recording and offline walkthrough</summary>
+
+[Offline walkthrough](docs/a110-offline.mp4) · [38-second API trace](docs/relay.mp4) · [Recorded HTTP results](docs/demo.jsonl)
 
 ![Recorded API responses: a late request, a blocked attempt before approval, then a lost response and reconciliation](docs/relay.gif)
+
+</details>
 
 ## Try it
 
@@ -52,7 +67,7 @@ Groq recognized indirect requests but sent a replacement request to review. Afte
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
   Client[Browser or API client] --> API[FastAPI]
   API --> Intake[Request classifier]
   Intake -->|Opt in| Groq[Groq JSON schema]
@@ -68,9 +83,9 @@ flowchart LR
   Pay --> Sandbox[Local payment simulator]
   Pay -->|A110| Stripe[Stripe test API or offline fixture]
   Stripe --> Await[Await matching refund event]
-  Await -->|Success only| Receipt
-  Sandbox --> Receipt[(One receipt per case)]
-  Receipt -->|Acknowledge or reconcile| Done[Refund simulated]
+  Await -->|Success only| Receipt[(One receipt per case)]
+  Sandbox -->|Successful simulation| Receipt
+  Receipt -->|Acknowledge or reconcile| Done[Case marked refunded]
 ```
 
 - **Language is advisory.** The model returns two enums, not tool calls. Python extracts order IDs and explicit USD amounts, evaluates days 0–30 inclusive and generates explanations. Invalid output, timeouts and rate limits fall back to rules. Natural language can still be misunderstood; inspect the proposed amount before approving.
